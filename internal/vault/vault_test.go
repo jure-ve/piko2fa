@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"piko2fa/internal/model"
-	"piko2fa/internal/totp"
+	"github.com/jure-ve/piko2fa/internal/model"
+	"github.com/jure-ve/piko2fa/internal/totp"
 )
 
 // Contraseñas y secretos de estos tests son falsos.
@@ -335,6 +335,8 @@ func TestLoadRejectsBadMagic(t *testing.T) {
 func TestLoadRejectsInvalidContents(t *testing.T) {
 	validEntry := `{"id":"1","name":"buena","issuer":"E","secret":"AQID","algorithm":"SHA1","digits":6,"period":30,"type":"totp"}`
 	badEntry := `{"id":"2","name":"mala","issuer":"E","secret":"AQID","algorithm":"MD5","digits":6,"period":30,"type":"totp"}`
+	noIDEntry := `{"id":"","name":"sin-id","issuer":"E","secret":"AQID","algorithm":"SHA1","digits":6,"period":30,"type":"totp"}`
+	dupIDEntry := `{"id":"1","name":"otra","issuer":"E","secret":"AQID","algorithm":"SHA1","digits":6,"period":30,"type":"totp"}`
 
 	tests := []struct {
 		name, plaintext string
@@ -344,6 +346,8 @@ func TestLoadRejectsInvalidContents(t *testing.T) {
 		{"esquema futuro", `{"schema":2,"entries":[]}`, ErrUnsupportedVersion},
 		{"sin esquema", `{"entries":[]}`, ErrUnsupportedVersion},
 		{"una cuenta inválida entre válidas", `{"schema":1,"entries":[` + validEntry + `,` + badEntry + `]}`, ErrInvalid},
+		{"cuenta sin ID", `{"schema":1,"entries":[` + noIDEntry + `]}`, ErrInvalid},
+		{"IDs duplicados", `{"schema":1,"entries":[` + validEntry + `,` + dupIDEntry + `]}`, ErrInvalid},
 	}
 
 	for _, tt := range tests {

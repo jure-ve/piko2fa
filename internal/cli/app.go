@@ -12,9 +12,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"piko2fa/internal/model"
-	"piko2fa/internal/tui"
-	"piko2fa/internal/vault"
+	"github.com/jure-ve/piko2fa/internal/model"
+	"github.com/jure-ve/piko2fa/internal/tui"
+	"github.com/jure-ve/piko2fa/internal/vault"
 )
 
 // minPasswordLength es una protección mínima frente a contraseñas adivinables:

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"piko2fa/internal/totp"
+	"github.com/jure-ve/piko2fa/internal/totp"
 )
 
 var fakeSecret = []byte("Hello!\xde\xad\xbe\xef")
@@ -82,6 +82,17 @@ func TestValidateRejectsOtherTypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.Type = "hotp"
+	if err := e.Validate(); err == nil {
+		t.Error("no hubo error")
+	}
+}
+
+func TestValidateRejectsEmptyID(t *testing.T) {
+	e, err := New("a", "b", fakeSecret, totp.SHA1, 6, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.ID = ""
 	if err := e.Validate(); err == nil {
 		t.Error("no hubo error")
 	}

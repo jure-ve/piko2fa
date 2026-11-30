@@ -19,7 +19,7 @@ import (
 
 	"github.com/gofrs/flock"
 
-	"piko2fa/internal/model"
+	"github.com/jure-ve/piko2fa/internal/model"
 )
 
 const (
@@ -48,27 +48,12 @@ var (
 	ErrDuplicateID        = errors.New("vault: ya existe una cuenta con ese ID")
 )
 
-// Store aísla el formato de almacenamiento del resto de la aplicación.
-type Store interface {
-	Init(password []byte) error
-	Load(password []byte) error
-	Save(password []byte) error
-	List() []model.Entry
-	Get(id string) (model.Entry, error)
-	Add(e model.Entry) error
-	Remove(id string) error
-	Find(query string) []model.Entry
-	Close() error
-}
-
-var _ Store = (*FileStore)(nil)
-
 type contents struct {
 	Schema  int           `json:"schema"`
 	Entries []model.Entry `json:"entries"`
 }
 
-// FileStore implementa Store sobre un archivo. Mantiene el bloqueo entre
+// FileStore guarda las cuentas en un archivo cifrado. Mantiene el bloqueo entre
 // procesos desde Open hasta Close, para cubrir todo el ciclo de leer, modificar
 // y guardar. Conviene pedir la contraseña antes de Open, para no retener el
 // bloqueo mientras se escribe. No es seguro para uso concurrente dentro de un
@@ -182,11 +167,17 @@ func decodeContents(plaintext []byte) ([]model.Entry, error) {
 		zeroSecrets(c.Entries)
 		return nil, ErrUnsupportedVersion
 	}
+	seenIDs := make(map[string]struct{}, len(c.Entries))
 	for _, e := range c.Entries {
 		if err := e.Validate(); err != nil {
 			zeroSecrets(c.Entries)
 			return nil, ErrInvalid
 		}
+		if _, dup := seenIDs[e.ID]; dup {
+			zeroSecrets(c.Entries)
+			return nil, ErrInvalid
+		}
+		seenIDs[e.ID] = struct{}{}
 	}
 	return c.Entries, nil
 }
@@ -248,9 +239,6 @@ func (s *FileStore) Add(e model.Entry) error {
 	}
 	if err := e.Validate(); err != nil {
 		return fmt.Errorf("vault: %w", err)
-	}
-	if e.ID == "" {
-		return errors.New("vault: cuenta sin ID")
 	}
 	if slices.ContainsFunc(s.entries, func(other model.Entry) bool { return other.ID == e.ID }) {
 		return ErrDuplicateID

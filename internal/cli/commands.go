@@ -13,13 +13,13 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"piko2fa/internal/gamigration"
-	"piko2fa/internal/model"
-	"piko2fa/internal/otpauth"
-	"piko2fa/internal/qrimage"
-	"piko2fa/internal/totp"
-	"piko2fa/internal/tui"
-	"piko2fa/internal/vault"
+	"github.com/jure-ve/piko2fa/internal/gamigration"
+	"github.com/jure-ve/piko2fa/internal/model"
+	"github.com/jure-ve/piko2fa/internal/otpauth"
+	"github.com/jure-ve/piko2fa/internal/qrimage"
+	"github.com/jure-ve/piko2fa/internal/totp"
+	"github.com/jure-ve/piko2fa/internal/tui"
+	"github.com/jure-ve/piko2fa/internal/vault"
 )
 
 func (a *App) initCommand() *cobra.Command {
@@ -72,7 +72,7 @@ func (a *App) addCommand() *cobra.Command {
 			defer clear(e.Secret)
 
 			return a.withVault(func(s *vault.FileStore, password []byte) error {
-				d := gamigration.Dedupe([]model.Entry{e}, s.List())
+				d := model.Dedupe([]model.Entry{e}, s.List())
 				if len(d.Duplicates) > 0 {
 					a.printf("La cuenta %s ya existe.\n", label(e.Name, e.Issuer))
 					return nil
@@ -626,14 +626,28 @@ func (a *App) exportCommand() *cobra.Command {
 			if (encrypted == "") == (plaintext == "") {
 				return errors.New("indica --encrypted o --plaintext, solo uno de los dos")
 			}
-			return a.withVault(func(s *vault.FileStore, password []byte) error {
-				if encrypted != "" {
-					if err := s.Export(encrypted, password); err != nil {
-						return err
-					}
-					a.printf("Respaldo cifrado en %s. Se abre con la contraseña maestra actual.\n", encrypted)
-					return nil
+			if encrypted != "" {
+				if err := a.requireVault(); err != nil {
+					return err
 				}
+				password, err := a.Console.ReadSecret("Contraseña maestra: ")
+				if err != nil {
+					return err
+				}
+				defer clear(password)
+
+				s, err := vault.Open(a.VaultPath)
+				if err != nil {
+					return err
+				}
+				defer s.Close()
+				if err := s.Export(encrypted, password); err != nil {
+					return err
+				}
+				a.printf("Respaldo cifrado en %s. Se abre con la contraseña maestra actual.\n", encrypted)
+				return nil
+			}
+			return a.withVault(func(s *vault.FileStore, _ []byte) error {
 				return a.exportPlaintext(s, plaintext)
 			})
 		},
@@ -654,14 +668,16 @@ func (a *App) exportPlaintext(s *vault.FileStore, path string) error {
 		return nil
 	}
 
-	var content strings.Builder
+	var content []byte
+	defer func() { clear(content) }()
 	entries := sorted(s.List())
 	for _, e := range entries {
 		uri, err := otpauth.Format(e)
 		if err != nil {
 			return err
 		}
-		content.WriteString(uri + "\n")
+		content = append(content, uri...)
+		content = append(content, '\n')
 	}
 
 	// O_EXCL impide reemplazar un archivo existente.
@@ -672,7 +688,12 @@ func (a *App) exportPlaintext(s *vault.FileStore, path string) error {
 	if err != nil {
 		return errors.New("no se pudo crear el archivo")
 	}
-	if _, err := f.WriteString(content.String()); err != nil {
+	if _, err := f.Write(content); err != nil {
+		f.Close()
+		os.Remove(path)
+		return errors.New("no se pudo escribir el archivo")
+	}
+	if err := f.Sync(); err != nil {
 		f.Close()
 		os.Remove(path)
 		return errors.New("no se pudo escribir el archivo")

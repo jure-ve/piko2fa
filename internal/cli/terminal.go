@@ -13,7 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"golang.org/x/term"
 
-	"piko2fa/internal/tui"
+	"github.com/jure-ve/piko2fa/internal/tui"
 )
 
 // Console lee lo que escribe el usuario. Siempre lee de la terminal, aunque

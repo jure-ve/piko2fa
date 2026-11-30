@@ -11,8 +11,8 @@ import (
 
 	"google.golang.org/protobuf/encoding/protowire"
 
-	"piko2fa/internal/model"
-	"piko2fa/internal/totp"
+	"github.com/jure-ve/piko2fa/internal/model"
+	"github.com/jure-ve/piko2fa/internal/totp"
 )
 
 // Todos los secretos de estos tests son falsos.
@@ -496,64 +496,6 @@ func newEntry(t *testing.T, secret []byte, name, issuer string) model.Entry {
 		t.Fatal(err)
 	}
 	return e
-}
-
-func TestDedupe(t *testing.T) {
-	s1, s2 := numberedSecret(1), numberedSecret(2)
-	existing := []model.Entry{newEntry(t, s1, "a", "E")}
-
-	otherDigits := newEntry(t, s1, "a", "E")
-	otherDigits.Digits = 8
-
-	tests := []struct {
-		name                                      string
-		incoming                                  []model.Entry
-		wantUnique, wantDuplicates, wantConflicts int
-	}{
-		{"nueva", []model.Entry{newEntry(t, s2, "b", "E")}, 1, 0, 0},
-		{"igual que una existente", []model.Entry{newEntry(t, s1, "a", "E")}, 0, 1, 0},
-		{"mismo secreto, otro nombre", []model.Entry{newEntry(t, s1, "otro", "E")}, 0, 0, 1},
-		{"mismo secreto, otro emisor", []model.Entry{newEntry(t, s1, "a", "Otro")}, 0, 0, 1},
-		{"mismo secreto, otros dígitos", []model.Entry{otherDigits}, 0, 0, 1},
-		{"mismo nombre, otro secreto", []model.Entry{newEntry(t, s2, "a", "E")}, 1, 0, 0},
-		{"repetida en la lista", []model.Entry{newEntry(t, s2, "b", "E"), newEntry(t, s2, "b", "E")}, 1, 1, 0},
-		{"conflicto dentro de la lista", []model.Entry{newEntry(t, s2, "b", "E"), newEntry(t, s2, "c", "E")}, 1, 0, 1},
-		{"conflicto repetido se comunica una vez", []model.Entry{newEntry(t, s1, "otro", "E"), newEntry(t, s1, "otro", "E")}, 0, 1, 1},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			d := Dedupe(tt.incoming, existing)
-			if len(d.Unique) != tt.wantUnique || len(d.Duplicates) != tt.wantDuplicates || len(d.Conflicts) != tt.wantConflicts {
-				t.Errorf("nuevas = %d, duplicadas = %d, conflictos = %d; se esperaban %d, %d, %d",
-					len(d.Unique), len(d.Duplicates), len(d.Conflicts), tt.wantUnique, tt.wantDuplicates, tt.wantConflicts)
-			}
-		})
-	}
-}
-
-func TestDedupeConflictNamesExistingAccount(t *testing.T) {
-	existing := newEntry(t, fakeSecret, "a", "E")
-	incoming := newEntry(t, fakeSecret, "otro", "E")
-
-	d := Dedupe([]model.Entry{incoming}, []model.Entry{existing})
-	if len(d.Conflicts) != 1 {
-		t.Fatalf("conflictos = %d, se esperaba 1", len(d.Conflicts))
-	}
-	if d.Conflicts[0].Existing.ID != existing.ID || d.Conflicts[0].Incoming.ID != incoming.ID {
-		t.Errorf("conflicto incorrecto: %v", d.Conflicts[0])
-	}
-}
-
-func TestDedupeDoesNotModifyExisting(t *testing.T) {
-	existing := make([]model.Entry, 1, 10)
-	existing[0] = newEntry(t, numberedSecret(1), "a", "E")
-
-	Dedupe([]model.Entry{newEntry(t, numberedSecret(2), "b", "E")}, existing)
-
-	if extra := existing[:2][1]; extra.ID != "" {
-		t.Error("Dedupe escribió en el arreglo recibido")
-	}
 }
 
 func TestErrorsAndPrintingDoNotLeakSecrets(t *testing.T) {

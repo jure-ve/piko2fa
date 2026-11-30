@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"piko2fa/internal/model"
+	"github.com/jure-ve/piko2fa/internal/model"
 )
 
 // ErrUnsupportedType indica una URI válida de un tipo no admitido, como HOTP.

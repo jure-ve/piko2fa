@@ -3,23 +3,22 @@
 package gamigration
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
-	"piko2fa/internal/model"
-	"piko2fa/internal/totp"
+	"github.com/jure-ve/piko2fa/internal/model"
+	"github.com/jure-ve/piko2fa/internal/totp"
 )
 
 // Result es el resultado de una importación. Se cumple siempre que
 // len(Entries) + len(Duplicates) + len(Conflicts) + len(Rejected) == Total.
 type Result struct {
-	Entries     []model.Entry // cuentas nuevas, listas para guardar
-	Duplicates  []model.Entry // ya presentes, se ignoran
-	Conflicts   []Conflict    // mismo secreto con otros datos, hay que preguntar
-	Rejected    []Rejected    // no admitidas, se omiten
+	Entries     []model.Entry    // cuentas nuevas, listas para guardar
+	Duplicates  []model.Entry    // ya presentes, se ignoran
+	Conflicts   []model.Conflict // mismo secreto con otros datos, hay que preguntar
+	Rejected    []Rejected       // no admitidas, se omiten
 	Warnings    []Warning
 	Batches     []Batch
 	InvalidURIs []InvalidURI
@@ -37,12 +36,6 @@ func (r Result) Complete() bool {
 		}
 	}
 	return true
-}
-
-// Conflict es una cuenta con el secreto de otra pero con datos distintos.
-type Conflict struct {
-	Incoming model.Entry
-	Existing model.Entry
 }
 
 // Rejected es una cuenta que no se puede importar.
@@ -74,13 +67,6 @@ type Batch struct {
 type InvalidURI struct {
 	Index int
 	Err   error
-}
-
-// DedupeResult clasifica las cuentas recibidas frente a las existentes.
-type DedupeResult struct {
-	Unique     []model.Entry
-	Duplicates []model.Entry
-	Conflicts  []Conflict
 }
 
 // Import procesa las URIs y clasifica sus cuentas frente a las ya existentes.
@@ -143,53 +129,11 @@ func Import(uris []string, existing []model.Entry) Result {
 		r.Batches = append(r.Batches, *b)
 	}
 
-	d := Dedupe(incoming, existing)
+	d := model.Dedupe(incoming, existing)
 	r.Entries = d.Unique
 	r.Duplicates = d.Duplicates
 	r.Conflicts = d.Conflicts
 	return r
-}
-
-// Dedupe compara cada cuenta recibida con las existentes y con las anteriores
-// de la misma lista. El mismo secreto con los mismos datos es un duplicado; el
-// mismo secreto con otros datos es un conflicto, que se comunica una sola vez.
-func Dedupe(incoming, existing []model.Entry) DedupeResult {
-	var d DedupeResult
-	seen := slices.Clone(existing)
-
-	for _, e := range incoming {
-		var first *model.Entry
-		duplicate := false
-		for i := range seen {
-			if !bytes.Equal(seen[i].Secret, e.Secret) {
-				continue
-			}
-			if first == nil {
-				first = &seen[i]
-			}
-			if sameAccount(seen[i], e) {
-				duplicate = true
-				break
-			}
-		}
-
-		switch {
-		case duplicate:
-			d.Duplicates = append(d.Duplicates, e)
-		case first != nil:
-			d.Conflicts = append(d.Conflicts, Conflict{Incoming: e, Existing: *first})
-			seen = append(seen, e)
-		default:
-			d.Unique = append(d.Unique, e)
-			seen = append(seen, e)
-		}
-	}
-	return d
-}
-
-func sameAccount(a, b model.Entry) bool {
-	return a.Name == b.Name && a.Issuer == b.Issuer && a.Algorithm == b.Algorithm &&
-		a.Digits == b.Digits && a.Period == b.Period
 }
 
 func toEntry(a account) (model.Entry, []string, error) {

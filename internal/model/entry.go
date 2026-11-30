@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"piko2fa/internal/totp"
+	"github.com/jure-ve/piko2fa/internal/totp"
 )
 
 // Valores por defecto de una cuenta y único tipo admitido en v1.
@@ -52,6 +52,9 @@ func New(name, issuer string, secret []byte, algorithm string, digits, period in
 
 // Validate comprueba que la cuenta permita generar códigos.
 func (e Entry) Validate() error {
+	if e.ID == "" {
+		return errors.New("cuenta sin ID")
+	}
 	if e.Name == "" && e.Issuer == "" {
 		return errors.New("cuenta sin nombre ni emisor")
 	}

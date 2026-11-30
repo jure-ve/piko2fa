@@ -10,7 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"piko2fa/internal/model"
+	"github.com/jure-ve/piko2fa/internal/model"
 )
 
 // Semilla falsa de RFC 4226: el contador 1 da 287082 y el contador 2, 359152.

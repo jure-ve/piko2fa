@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -97,7 +98,36 @@ func (s *FileStore) Export(dest string, password []byte) error {
 	}
 	clear(plaintext)
 
-	return s.writeAtomic(dest, current, "export")
+	return s.writeExclusive(dest, current)
+}
+
+func (s *FileStore) writeExclusive(path string, data []byte) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, fs.ErrExist) {
+		return ErrExists
+	}
+	if err != nil {
+		return fmt.Errorf("vault: crear el respaldo: %w", pathless(err))
+	}
+	done := false
+	defer func() {
+		if !done {
+			f.Close()
+			os.Remove(path)
+		}
+	}()
+
+	if _, err := f.Write(data); err != nil {
+		return fmt.Errorf("vault: escribir el respaldo: %w", pathless(err))
+	}
+	if err := f.Sync(); err != nil {
+		return fmt.Errorf("vault: sincronizar el respaldo: %w", pathless(err))
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("vault: cerrar el respaldo: %w", pathless(err))
+	}
+	done = true
+	return syncDir(filepath.Dir(path))
 }
 
 // RestoreResult describe una restauración terminada.

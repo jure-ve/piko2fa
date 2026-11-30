@@ -13,8 +13,8 @@ import (
 
 	"google.golang.org/protobuf/encoding/protowire"
 
-	"piko2fa/internal/tui"
-	"piko2fa/internal/vault"
+	"github.com/jure-ve/piko2fa/internal/tui"
+	"github.com/jure-ve/piko2fa/internal/vault"
 )
 
 // Contraseñas y claves de estos tests son falsas.

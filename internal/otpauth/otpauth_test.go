@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"piko2fa/internal/model"
-	"piko2fa/internal/totp"
+	"github.com/jure-ve/piko2fa/internal/model"
+	"github.com/jure-ve/piko2fa/internal/totp"
 )
 
 // Clave falsa de ejemplo y sus bytes.

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"piko2fa/internal/cli"
+	"github.com/jure-ve/piko2fa/internal/cli"
 )
 
 func main() {

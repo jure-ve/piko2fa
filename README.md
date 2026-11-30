@@ -8,7 +8,13 @@ Hice piko2fa para cubrir una necesidad personal, así que solo incluye lo que yo
 
 ## Instalación
 
-Requiere Go 1.27 o posterior. Desde la carpeta del proyecto:
+Requiere Go 1.27 o posterior. Puedes instalar directamente desde GitHub:
+
+```bash
+go install github.com/jure-ve/piko2fa/cmd/piko2fa@latest
+```
+
+O desde una copia local del proyecto:
 
 ```bash
 go install ./cmd/piko2fa

@@ -1,4 +1,4 @@
-module piko2fa
+module github.com/jure-ve/piko2fa
 
 go 1.27.2
 

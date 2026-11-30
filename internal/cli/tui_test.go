@@ -7,8 +7,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"piko2fa/internal/tui"
-	"piko2fa/internal/vault"
+	"github.com/jure-ve/piko2fa/internal/tui"
+	"github.com/jure-ve/piko2fa/internal/vault"
 )
 
 func TestTUIReleasesPasswordAndVaultLockWhileOpen(t *testing.T) {
